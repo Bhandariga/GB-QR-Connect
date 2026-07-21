@@ -1,0 +1,6 @@
+{
+  "name": "GB QR Connect",
+  "description": "GB QR Connect — Professional QR Code Platform designed and developed by Ganesh Bhandari.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
