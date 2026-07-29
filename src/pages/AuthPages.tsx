@@ -59,12 +59,6 @@ export const AuthPage: React.FC = () => {
     }
   }, []);
 
-  const handleFillAdminCredentials = () => {
-    setEmail('Ganesh12');
-    setPassword('Ganesh#21');
-    toast.info('Filled Admin credentials (Ganesh12 / Ganesh#21)');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
@@ -308,21 +302,6 @@ export const AuthPage: React.FC = () => {
                 </div>
 
                 {/* Quick Admin Credential Preset Bar on Login */}
-                {!isRegister && (
-                  <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2 text-purple-300 font-mono">
-                      <Shield className="w-4 h-4 text-purple-400 shrink-0" />
-                      <span>Admin Login: <strong>Ganesh12</strong></span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleFillAdminCredentials}
-                      className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 underline cursor-pointer"
-                    >
-                      Auto-fill Admin
-                    </button>
-                  </div>
-                )}
 
                 {alert && (
                   <AlertMessage
@@ -350,7 +329,7 @@ export const AuthPage: React.FC = () => {
                     id="email"
                     type="text"
                     label={isRegister ? 'Email Address' : 'Email or Username'}
-                    placeholder={isRegister ? 'user@example.com' : 'Ganesh12 or user@example.com'}
+                    placeholder={isRegister ? 'user@example.com' : 'user@example.com'}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     icon={<Mail className="w-4 h-4 text-slate-400" />}

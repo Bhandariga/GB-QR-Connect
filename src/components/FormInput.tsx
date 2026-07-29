@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -13,7 +13,7 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   accentColor?: 'blue' | 'purple';
 }
 
-export const FormInput: React.FC<FormInputProps> = ({
+export const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(({
   label,
   id,
   error,
@@ -24,9 +24,15 @@ export const FormInput: React.FC<FormInputProps> = ({
   className = '',
   type,
   ...props
-}) => {
+}, ref) => {
   const prefersReduced = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (props.value === '') {
+      setShowPassword(false);
+    }
+  }, [props.value]);
 
   const isPasswordField = type === 'password';
   const inputType = isPasswordField ? (showPassword ? 'text' : 'password') : type;
@@ -60,6 +66,7 @@ export const FormInput: React.FC<FormInputProps> = ({
           </div>
         )}
         <input
+          ref={ref}
           id={id}
           type={inputType}
           className={`w-full bg-slate-900/90 text-slate-100 placeholder-slate-500 text-sm rounded-xl border transition-all duration-200 py-2.5 ${
@@ -113,4 +120,6 @@ export const FormInput: React.FC<FormInputProps> = ({
       </AnimatePresence>
     </div>
   );
-};
+});
+
+FormInput.displayName = 'FormInput';

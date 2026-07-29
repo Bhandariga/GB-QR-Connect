@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { navigate } from '../router';
 import { Navbar } from '../components/Navbar';
@@ -98,6 +98,7 @@ export const AdminPage: React.FC = () => {
   const [inspectSubmission, setInspectSubmission] = useState<FormSubmissionRecord | null>(null);
 
   // Admin Login state
+  const usernameInputRef = useRef<HTMLInputElement>(null);
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -125,24 +126,34 @@ export const AdminPage: React.FC = () => {
     setLoginLoading(true);
 
     if (!adminUsername.trim() || !adminPassword) {
-      setLoginError('Invalid admin username or password.');
-      toast.error('Please enter both admin username and password.');
+      setLoginError('Invalid username or password.');
+      toast.error('Invalid username or password.');
+      setAdminUsername('');
+      setAdminPassword('');
       setLoginLoading(false);
+      setTimeout(() => {
+        usernameInputRef.current?.focus();
+      }, 50);
       return;
     }
 
     const res = await authenticateAdmin(adminUsername, adminPassword);
 
     if (!res.success) {
-      setLoginError('Invalid admin username or password.');
-      toast.error('Invalid admin username or password.');
+      setLoginError('Invalid username or password.');
+      toast.error('Invalid username or password.');
       recordAuditLog('ADMIN_LOGIN_FAILED', 'ADMIN_PORTAL_AUTH', 'BLOCKED');
+      setAdminUsername('');
+      setAdminPassword('');
       setLoginLoading(false);
+      setTimeout(() => {
+        usernameInputRef.current?.focus();
+      }, 50);
       return;
     }
 
     recordAuditLog('ADMIN_LOGIN_SUCCESS', 'ADMIN_PORTAL_AUTH', 'SUCCESS');
-    toast.success('Welcome back, Admin Ganesh Bhandari!', 'Admin Session Authorized');
+    toast.success('Welcome back, Ganesh Bhandari!', 'Admin Session Authorized');
     setAdminUsername('');
     setAdminPassword('');
     refreshData();
@@ -375,10 +386,11 @@ export const AdminPage: React.FC = () => {
 
               <form onSubmit={handleAdminLoginSubmit} className="space-y-4">
                 <FormInput
+                  ref={usernameInputRef}
                   id="adminUsername"
                   type="text"
-                  label="Admin Username"
-                  placeholder="Enter admin username (e.g. Ganesh12)"
+                  label="Username"
+                  placeholder="Enter username"
                   value={adminUsername}
                   onChange={(e) => setAdminUsername(e.target.value)}
                   icon={<UserIcon className="w-4 h-4 text-purple-400" />}
@@ -388,8 +400,8 @@ export const AdminPage: React.FC = () => {
                 <FormInput
                   id="adminPassword"
                   type="password"
-                  label="Admin Password"
-                  placeholder="Enter admin password"
+                  label="Password"
+                  placeholder="Enter password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   icon={<Lock className="w-4 h-4 text-purple-400" />}
@@ -407,23 +419,6 @@ export const AdminPage: React.FC = () => {
                   Login to Admin Dashboard
                 </Button>
               </form>
-
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl text-xs space-y-1.5 text-center">
-                <p className="text-slate-400 text-[11px] font-mono">
-                  Default Admin Handle: <strong className="text-purple-300">Ganesh12</strong>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminUsername('Ganesh12');
-                    setAdminPassword('Ganesh#21');
-                    toast.info('Filled Admin credentials (Ganesh12 / Ganesh#21)');
-                  }}
-                  className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
-                >
-                  Click to Auto-fill Credentials (Ganesh12)
-                </button>
-              </div>
 
               <div className="pt-2 border-t border-slate-800/80 text-center">
                 <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')}>
@@ -448,8 +443,7 @@ export const AdminPage: React.FC = () => {
                       </span>
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Logged in as <strong>Ganesh Bhandari (Admin)</strong> • Handle:{' '}
-                      <code className="text-purple-300 font-mono">Ganesh12</code>
+                      Logged in as <strong>Ganesh Bhandari</strong> (Admin)
                     </p>
                   </div>
                 </div>
