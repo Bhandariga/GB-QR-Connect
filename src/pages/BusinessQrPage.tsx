@@ -12,11 +12,14 @@ import { BusinessFormData, ValidationErrors } from '../types';
 import { validateBusinessForm } from '../lib/validation';
 import { generateBusinessVCard } from '../lib/vcard';
 import { generateQrDataUrl } from '../lib/qr';
+import { getCurrentSession } from '../lib/auth';
+import { saveQrToHistory } from '../lib/qr-history';
+import { trackFormSubmission, trackQrGeneration } from '../lib/tracking';
 import { navigate } from '../router';
 import { toast } from '../lib/toast';
 import {
   Building2,
-  User,
+  User as UserIcon,
   Phone,
   Mail,
   MapPin,
@@ -25,6 +28,7 @@ import {
   RotateCcw,
   Sparkles,
   ArrowLeft,
+  Lock,
 } from 'lucide-react';
 
 const CATEGORY_OPTIONS = [
@@ -82,6 +86,21 @@ export const BusinessQrPage: React.FC = () => {
     e.preventDefault();
     setAlert(null);
 
+    // 1. Check Authentication Status First
+    const session = getCurrentSession();
+    if (!session.isAuthenticated || !session.user) {
+      toast.error('Please login first to generate QR codes.');
+      setAlert({
+        type: 'error',
+        title: 'Authentication Required',
+        message: 'Please login first to generate QR codes. Redirecting you to login page...',
+      });
+      setTimeout(() => {
+        navigate('/auth');
+      }, 1500);
+      return;
+    }
+
     const { isValid, errors: valErrors, normalizedData } = validateBusinessForm(formData);
 
     if (!isValid) {
@@ -119,10 +138,49 @@ export const BusinessQrPage: React.FC = () => {
         setFormData((prev) => ({ ...prev, website: normalizedData.website }));
       }
 
-      toast.success('Business QR code generated!', 'Success');
+      // Save to authenticated user history
+      saveQrToHistory(session.user, {
+        title: normalizedData.businessName,
+        qrType: 'BUSINESS',
+        vcardText: vcard,
+        dataUrl,
+        contactData: {
+          phone: normalizedData.phone,
+          email: normalizedData.email,
+          website: normalizedData.website,
+          address: normalizedData.address,
+          businessName: normalizedData.businessName,
+          ownerName: normalizedData.ownerName,
+          category: normalizedData.category,
+        },
+      });
+
+      // Track Form Submission & QR Generation for Admin System
+      trackFormSubmission({
+        user: session.user,
+        formType: 'Business Connect Card',
+        formData: normalizedData,
+        location: normalizedData.address || session.user.location || 'Web Client',
+      });
+
+      trackQrGeneration({
+        user: session.user,
+        qrType: 'BUSINESS',
+        businessName: normalizedData.businessName,
+        ownerName: normalizedData.ownerName,
+        category: normalizedData.category,
+        phone: normalizedData.phone,
+        contactEmail: normalizedData.email,
+        address: normalizedData.address,
+        website: normalizedData.website,
+        description: normalizedData.description,
+        qrContent: vcard,
+      });
+
+      toast.success('Business QR code generated & saved to profile!', 'Success');
       setAlert({
         type: 'success',
-        title: 'Business QR Code Generated!',
+        title: 'Business QR Code Generated & Saved!',
         message:
           'Your Business vCard 3.0 QR code has been created with high-res PNG download capability.',
       });
@@ -247,7 +305,7 @@ export const BusinessQrPage: React.FC = () => {
                     value={formData.ownerName}
                     onChange={(e) => handleInputChange('ownerName', e.target.value)}
                     error={errors.ownerName}
-                    icon={<User className="w-4 h-4" />}
+                    icon={<UserIcon className="w-4 h-4" />}
                     accentColor="purple"
                   />
                 </div>

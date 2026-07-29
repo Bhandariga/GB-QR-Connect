@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -22,9 +22,14 @@ export const FormInput: React.FC<FormInputProps> = ({
   icon,
   accentColor = 'blue',
   className = '',
+  type,
   ...props
 }) => {
   const prefersReduced = useReducedMotion();
+  const [showPassword, setShowPassword] = useState(false);
+
+  const isPasswordField = type === 'password';
+  const inputType = isPasswordField ? (showPassword ? 'text' : 'password') : type;
 
   const focusBorder =
     accentColor === 'purple'
@@ -56,9 +61,10 @@ export const FormInput: React.FC<FormInputProps> = ({
         )}
         <input
           id={id}
+          type={inputType}
           className={`w-full bg-slate-900/90 text-slate-100 placeholder-slate-500 text-sm rounded-xl border transition-all duration-200 py-2.5 ${
             icon ? 'pl-10' : 'pl-3.5'
-          } pr-3.5 focus:outline-none focus:ring-4 ${
+          } ${isPasswordField ? 'pr-10' : 'pr-3.5'} focus:outline-none focus:ring-4 ${
             error
               ? 'border-rose-500/80 ring-2 ring-rose-500/20 text-rose-100'
               : `border-slate-800 ${focusBorder}`
@@ -67,6 +73,22 @@ export const FormInput: React.FC<FormInputProps> = ({
           aria-describedby={error ? `${id}-error` : helperText ? `${id}-helper` : undefined}
           {...props}
         />
+        {isPasswordField && (
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 focus:outline-none cursor-pointer transition-colors"
+            tabIndex={-1}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            title={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? (
+              <Eye className="w-4 h-4 text-cyan-400" />
+            ) : (
+              <EyeOff className="w-4 h-4 text-slate-400" />
+            )}
+          </button>
+        )}
       </div>
 
       <AnimatePresence>

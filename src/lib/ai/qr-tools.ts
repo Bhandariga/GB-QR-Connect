@@ -2,10 +2,12 @@ import { QrDraft, User } from '../../types';
 import { generatePersonalVCard, generateBusinessVCard } from '../vcard';
 import { generateQrDataUrl } from '../qr';
 import { validateChatPhone, validateChatEmail, validateChatWebsite } from '../validation/qr-chat';
+import { saveQrToHistory } from '../qr-history';
 
 export interface QrGenerationToolResult {
   success: boolean;
   error?: string;
+  authenticated?: boolean;
   result?: {
     dataUrl: string;
     vcardText?: string;
@@ -13,16 +15,27 @@ export interface QrGenerationToolResult {
     subtitle?: string;
     qrType: string;
     contactData?: any;
+    id?: string;
   };
 }
 
 /**
- * Server/Client Tool to execute secure QR Code generation from a conversation draft
+ * Server/Client Tool to execute secure QR Code generation from a conversation draft.
+ * REQUIRES AN AUTHENTICATED USER SESSION.
  */
 export async function executeQrGenerationTool(
   draft: QrDraft,
   currentUser?: User | null
 ): Promise<QrGenerationToolResult> {
+  // 1. Enforce Authentication Requirement
+  if (!currentUser || !currentUser.id || currentUser.id === 'guest') {
+    return {
+      success: false,
+      authenticated: false,
+      error: 'Please login first to generate QR codes. Guests cannot generate QR codes.',
+    };
+  }
+
   try {
     const type = draft.type || 'PERSONAL';
 
@@ -67,9 +80,20 @@ export async function executeQrGenerationTool(
         lightColor: '#ffffff',
       });
 
+      // Save to authenticated user history
+      const savedRecord = saveQrToHistory(currentUser, {
+        title: personalData.fullName,
+        qrType: 'PERSONAL',
+        vcardText,
+        dataUrl,
+        contactData: personalData,
+      });
+
       return {
         success: true,
+        authenticated: true,
         result: {
+          id: savedRecord.id,
           dataUrl,
           vcardText,
           title: personalData.fullName,
@@ -132,9 +156,20 @@ export async function executeQrGenerationTool(
         lightColor: '#ffffff',
       });
 
+      // Save to authenticated user history
+      const savedRecord = saveQrToHistory(currentUser, {
+        title: businessData.businessName,
+        qrType: 'BUSINESS',
+        vcardText,
+        dataUrl,
+        contactData: businessData,
+      });
+
       return {
         success: true,
+        authenticated: true,
         result: {
+          id: savedRecord.id,
           dataUrl,
           vcardText,
           title: businessData.businessName,
@@ -152,9 +187,19 @@ export async function executeQrGenerationTool(
       }
 
       const dataUrl = await generateQrDataUrl(urlVal.normalized);
+      const savedRecord = saveQrToHistory(currentUser, {
+        title: 'Website Link QR',
+        qrType: 'PERSONAL',
+        vcardText: urlVal.normalized,
+        dataUrl,
+        contactData: { website: urlVal.normalized },
+      });
+
       return {
         success: true,
+        authenticated: true,
         result: {
+          id: savedRecord.id,
           dataUrl,
           title: 'Website Link QR',
           subtitle: urlVal.normalized,
@@ -173,9 +218,19 @@ export async function executeQrGenerationTool(
       };;`;
       const dataUrl = await generateQrDataUrl(wifiString);
 
+      const savedRecord = saveQrToHistory(currentUser, {
+        title: `WiFi: ${draft.ssid}`,
+        qrType: 'PERSONAL',
+        vcardText: wifiString,
+        dataUrl,
+        contactData: { ssid: draft.ssid },
+      });
+
       return {
         success: true,
+        authenticated: true,
         result: {
+          id: savedRecord.id,
           dataUrl,
           title: `WiFi: ${draft.ssid}`,
           subtitle: `Security: ${draft.encryption || 'WPA'}`,

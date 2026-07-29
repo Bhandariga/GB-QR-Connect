@@ -8,6 +8,10 @@ export type AppRoute =
   | '/register'
   | '/dashboard'
   | '/admin'
+  | '/admin/login'
+  | '/admin/dashboard'
+  | '/admin/users'
+  | '/admin/qr-history'
   | `/q/${string}`;
 
 export function navigate(path: string) {

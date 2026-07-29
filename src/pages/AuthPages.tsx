@@ -14,14 +14,17 @@ import {
   ArrowRight,
   KeyRound,
   CheckCircle,
-  Key
+  Key,
+  Shield,
+  Sparkles,
 } from 'lucide-react';
 import {
   authenticateAdmin,
+  authenticateUser,
+  registerUser,
   changeAdminPassword,
   getCurrentSession,
   initializeAdminSeed,
-  setCurrentUser,
 } from '../lib/auth';
 import { recordAuditLog } from '../lib/admin-auth';
 import { toast } from '../lib/toast';
@@ -35,6 +38,7 @@ export const AuthPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState<{
     type: 'info' | 'success' | 'warning' | 'error';
@@ -45,7 +49,7 @@ export const AuthPage: React.FC = () => {
   // First Login Password Change state for initial Admin
   const [mustChangePassState, setMustChangePassState] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [adminNewConfirm, setAdminNewConfirm] = useState('');
 
   useEffect(() => {
     initializeAdminSeed();
@@ -55,6 +59,12 @@ export const AuthPage: React.FC = () => {
     }
   }, []);
 
+  const handleFillAdminCredentials = () => {
+    setEmail('Ganesh12');
+    setPassword('Ganesh#21');
+    toast.info('Filled Admin credentials (Ganesh12 / Ganesh#21)');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
@@ -62,17 +72,38 @@ export const AuthPage: React.FC = () => {
 
     try {
       if (isRegister) {
-        // Registration Flow
-        const newUser = {
-          id: `usr_${Date.now()}`,
-          name: name.trim() || 'New User',
-          email: email.trim().toLowerCase(),
-          role: 'USER' as const,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        };
+        // Registration Validation
+        if (!name.trim()) {
+          toast.error('Please enter your full name.');
+          setAlert({ type: 'error', title: 'Name Required', message: 'Full name is required to create an account.' });
+          setLoading(false);
+          return;
+        }
 
-        setCurrentUser(newUser);
+        if (password.length < 6) {
+          toast.error('Password must be at least 6 characters long.');
+          setAlert({ type: 'error', title: 'Weak Password', message: 'Password must be at least 6 characters long.' });
+          setLoading(false);
+          return;
+        }
+
+        if (password !== confirmPassword) {
+          toast.error('Passwords do not match.');
+          setAlert({ type: 'error', title: 'Password Mismatch', message: 'Password and Confirm Password must match exactly.' });
+          setLoading(false);
+          return;
+        }
+
+        // Execute Registration
+        const res = await registerUser({ name, email, password });
+
+        if (!res.success) {
+          toast.error(res.error || 'Registration failed.');
+          setAlert({ type: 'error', title: 'Registration Failed', message: res.error || 'Could not register user.' });
+          setLoading(false);
+          return;
+        }
+
         toast.success('Account registered successfully!', 'Welcome');
         setAlert({
           type: 'success',
@@ -82,70 +113,41 @@ export const AuthPage: React.FC = () => {
 
         setTimeout(() => {
           navigate('/dashboard');
-        }, 1000);
+        }, 800);
       } else {
-        // Login Flow
-        const isPotentialAdmin =
-          email.trim().toLowerCase() === 'admin@12' ||
-          email.trim().toLowerCase().includes('admin');
+        // Login Flow (Admin or User)
+        const res = await authenticateUser(email, password);
 
-        if (isPotentialAdmin) {
-          const result = await authenticateAdmin(email, password);
+        if (!res.success) {
+          toast.error(res.error || 'Invalid credentials.');
+          setAlert({
+            type: 'error',
+            title: 'Authentication Failed',
+            message: res.error || 'Invalid username/email or password provided.',
+          });
+          recordAuditLog('LOGIN_FAILED', 'AUTH_PORTAL', 'BLOCKED');
+          setLoading(false);
+          return;
+        }
 
-          if (!result.success) {
-            toast.error(result.error || 'Invalid administrator credentials.');
-            setAlert({
-              type: 'error',
-              title: 'Authentication Failed',
-              message: result.error || 'Invalid credentials provided.',
-            });
-            recordAuditLog('ADMIN_LOGIN_FAILED', 'AUTH_PORTAL', 'BLOCKED');
-            setLoading(false);
-            return;
-          }
-
+        if (res.isAdminRedirect || res.user?.role === 'ADMIN') {
           recordAuditLog('ADMIN_LOGIN_SUCCESS', 'AUTH_PORTAL', 'SUCCESS');
-
-          if (result.user?.mustChangePassword) {
-            setMustChangePassState(true);
-            toast.warning('Please set a new password before proceeding.');
-            setAlert({
-              type: 'warning',
-              title: 'Mandatory First-Login Password Change',
-              message:
-                'You have logged in with temporary initial setup credentials. Please set a new strong password immediately.',
-            });
-            setLoading(false);
-            return;
-          }
-
           toast.success('Administrator session authorized.', 'Admin Portal');
           setAlert({
             type: 'success',
             title: 'Admin Session Authenticated',
-            message: 'Redirecting to GB QR Connect System Administration Portal...',
+            message: 'Redirecting to System Administration Portal...',
           });
 
           setTimeout(() => {
             navigate('/admin');
           }, 800);
         } else {
-          // Normal User Login
-          const normalUser = {
-            id: `usr_${Date.now()}`,
-            name: email.split('@')[0] || 'User',
-            email: email.trim(),
-            role: 'USER' as const,
-            isActive: true,
-            createdAt: new Date().toISOString(),
-          };
-
-          setCurrentUser(normalUser);
           toast.success('Logged in successfully!', 'User Session');
           setAlert({
             type: 'success',
             title: 'Login Successful',
-            message: 'Welcome back! Redirecting to your dashboard...',
+            message: 'Welcome back! Redirecting to your User Dashboard...',
           });
 
           setTimeout(() => {
@@ -176,22 +178,12 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (newPassword !== adminNewConfirm) {
       toast.error('Passwords do not match.');
       setAlert({
         type: 'error',
         title: 'Password Mismatch',
         message: 'New password and confirmation do not match.',
-      });
-      return;
-    }
-
-    if (newPassword === 'Ganesh#21') {
-      toast.error('Cannot reuse initial temporary password.');
-      setAlert({
-        type: 'error',
-        title: 'Invalid Password Choice',
-        message: 'You cannot reuse the initial temporary setup password.',
       });
       return;
     }
@@ -274,8 +266,8 @@ export const AuthPage: React.FC = () => {
                   type="password"
                   label="Confirm New Password"
                   placeholder="Re-enter new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  value={adminNewConfirm}
+                  onChange={(e) => setAdminNewConfirm(e.target.value)}
                   icon={<CheckCircle className="w-4 h-4 text-emerald-400" />}
                   required
                 />
@@ -315,6 +307,23 @@ export const AuthPage: React.FC = () => {
                   </p>
                 </div>
 
+                {/* Quick Admin Credential Preset Bar on Login */}
+                {!isRegister && (
+                  <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 text-purple-300 font-mono">
+                      <Shield className="w-4 h-4 text-purple-400 shrink-0" />
+                      <span>Admin Login: <strong>Ganesh12</strong></span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleFillAdminCredentials}
+                      className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 underline cursor-pointer"
+                    >
+                      Auto-fill Admin
+                    </button>
+                  </div>
+                )}
+
                 {alert && (
                   <AlertMessage
                     type={alert.type}
@@ -340,8 +349,8 @@ export const AuthPage: React.FC = () => {
                   <FormInput
                     id="email"
                     type="text"
-                    label={isRegister ? 'Email Address' : 'Email or Admin Handle'}
-                    placeholder={isRegister ? 'user@example.com' : 'admin@12 or user@example.com'}
+                    label={isRegister ? 'Email Address' : 'Email or Username'}
+                    placeholder={isRegister ? 'user@example.com' : 'Ganesh12 or user@example.com'}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     icon={<Mail className="w-4 h-4 text-slate-400" />}
@@ -358,6 +367,19 @@ export const AuthPage: React.FC = () => {
                     icon={<Lock className="w-4 h-4 text-slate-400" />}
                     required
                   />
+
+                  {isRegister && (
+                    <FormInput
+                      id="confirmPassword"
+                      type="password"
+                      label="Confirm Password"
+                      placeholder="Re-enter your password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      icon={<CheckCircle className="w-4 h-4 text-slate-400" />}
+                      required
+                    />
+                  )}
 
                   <Button
                     variant="blue"

@@ -11,10 +11,13 @@ import { PersonalFormData, ValidationErrors } from '../types';
 import { validatePersonalForm } from '../lib/validation';
 import { generatePersonalVCard } from '../lib/vcard';
 import { generateQrDataUrl } from '../lib/qr';
+import { getCurrentSession } from '../lib/auth';
+import { saveQrToHistory } from '../lib/qr-history';
+import { trackFormSubmission, trackQrGeneration } from '../lib/tracking';
 import { navigate } from '../router';
 import { toast } from '../lib/toast';
 import {
-  User,
+  User as UserIcon,
   Phone,
   Mail,
   MapPin,
@@ -22,6 +25,7 @@ import {
   RotateCcw,
   Sparkles,
   ArrowLeft,
+  Lock,
 } from 'lucide-react';
 
 const INITIAL_FORM_DATA: PersonalFormData = {
@@ -63,6 +67,21 @@ export const PersonalQrPage: React.FC = () => {
     e.preventDefault();
     setAlert(null);
 
+    // 1. Check Authentication Status First
+    const session = getCurrentSession();
+    if (!session.isAuthenticated || !session.user) {
+      toast.error('Please login first to generate QR codes.');
+      setAlert({
+        type: 'error',
+        title: 'Authentication Required',
+        message: 'Please login first to generate QR codes. Redirecting you to login page...',
+      });
+      setTimeout(() => {
+        navigate('/auth');
+      }, 1500);
+      return;
+    }
+
     const { isValid, errors: valErrors, normalizedData } = validatePersonalForm(formData);
 
     if (!isValid) {
@@ -96,10 +115,44 @@ export const PersonalQrPage: React.FC = () => {
         setFormData((prev) => ({ ...prev, website: normalizedData.website }));
       }
 
-      toast.success('Personal QR code generated!', 'Success');
+      // Save to authenticated user history
+      saveQrToHistory(session.user, {
+        title: normalizedData.fullName,
+        qrType: 'PERSONAL',
+        vcardText: vcard,
+        dataUrl,
+        contactData: {
+          phone: normalizedData.phone,
+          email: normalizedData.email,
+          website: normalizedData.website,
+          address: normalizedData.address,
+        },
+      });
+
+      // Track Form Submission & QR Generation for Admin System
+      trackFormSubmission({
+        user: session.user,
+        formType: 'Personal Contact Card',
+        formData: normalizedData,
+        location: normalizedData.address || session.user.location || 'Web Client',
+      });
+
+      trackQrGeneration({
+        user: session.user,
+        qrType: 'PERSONAL',
+        fullName: normalizedData.fullName,
+        phone: normalizedData.phone,
+        contactEmail: normalizedData.email,
+        address: normalizedData.address,
+        website: normalizedData.website,
+        description: normalizedData.description,
+        qrContent: vcard,
+      });
+
+      toast.success('Personal QR code generated & saved to profile!', 'Success');
       setAlert({
         type: 'success',
-        title: 'QR Code Generated!',
+        title: 'QR Code Generated & Saved!',
         message:
           'Your Personal vCard 3.0 QR code is ready. Preview it on the right and download the high-resolution PNG.',
       });
@@ -208,7 +261,7 @@ export const PersonalQrPage: React.FC = () => {
                   value={formData.fullName}
                   onChange={(e) => handleInputChange('fullName', e.target.value)}
                   error={errors.fullName}
-                  icon={<User className="w-4 h-4" />}
+                  icon={<UserIcon className="w-4 h-4" />}
                   accentColor="blue"
                 />
 

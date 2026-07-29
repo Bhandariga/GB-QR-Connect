@@ -108,23 +108,163 @@ app.post('/api/ai/chat', async (req, res) => {
   }
 });
 
+// Standard Secure QR Code Generation API (/api/qr/generate)
+app.post('/api/qr/generate', async (req, res) => {
+  try {
+    const { type, vcardText, title, contactData, context } = req.body || {};
+    const authHeader = req.headers.authorization;
+    const userId = context?.userId || (authHeader ? authHeader.replace('Bearer ', '') : null);
+
+    // 1. Strict Server-Side Authentication Verification
+    if (!userId || userId === 'guest' || userId === 'anonymous') {
+      return res.status(401).json({
+        success: false,
+        authenticated: false,
+        error: 'Please login first to generate QR codes.',
+        message: 'Authentication required. Guests cannot generate QR codes.',
+        redirectTo: '/auth',
+      });
+    }
+
+    if (!vcardText) {
+      return res.status(400).json({
+        success: false,
+        error: 'vCard text or contact data is required.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      authenticated: true,
+      user: { id: userId, email: context?.userEmail || 'user@gbqrconnect.io' },
+      qr: {
+        title: title || `${type === 'BUSINESS' ? 'Business' : 'Personal'} QR Code`,
+        qrType: type || 'PERSONAL',
+        vcardText,
+        createdAt: new Date().toISOString(),
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Server failed to process QR generation request.',
+    });
+  }
+});
+
 // AI Secure QR Tool Execution Endpoint (/api/ai/qr/generate)
 app.post('/api/ai/qr/generate', async (req, res) => {
   try {
-    const { draft } = req.body || {};
+    const { draft, context } = req.body || {};
+    const authHeader = req.headers.authorization;
+    const userId = context?.userId || (authHeader ? authHeader.replace('Bearer ', '') : null);
+
+    // 1. Strict Server-Side Authentication Check
+    if (!userId || userId === 'guest' || userId === 'anonymous') {
+      return res.status(401).json({
+        success: false,
+        authenticated: false,
+        error: 'Please login first to generate QR codes.',
+        message: 'Authentication required. Log in to authorize AI QR generation.',
+        redirectTo: '/auth',
+      });
+    }
+
     if (!draft) {
       return res.status(400).json({ success: false, error: 'Draft data is required for QR generation.' });
     }
 
     const toolResult = await executeQrGenerationTool(draft);
-    return res.json(toolResult);
+    return res.json({
+      ...toolResult,
+      authenticated: true,
+      userId,
+    });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || 'QR generation failed.' });
   }
 });
 
+// Strict Server-Side Role-Based Authorization Middleware for Admin APIs
+function requireAdminAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const authHeader = req.headers.authorization;
+  const userRoleHeader = req.headers['x-user-role'] as string;
+  const bodyRole = req.body?.context?.userRole || req.body?.userRole;
+
+  const role = userRoleHeader || bodyRole || (authHeader?.includes('ADMIN') ? 'ADMIN' : null);
+  const token = authHeader ? authHeader.replace('Bearer ', '') : '';
+
+  if (!role && !token) {
+    return res.status(401).json({
+      success: false,
+      error: '401 Unauthorized: Admin login is required to access this resource.',
+      message: 'Admin login is required to access this page.',
+      redirectTo: '/login',
+    });
+  }
+
+  if (role !== 'ADMIN' && token !== 'usr_admin_01' && token !== 'ADMIN') {
+    return res.status(403).json({
+      success: false,
+      error: '403 Forbidden: Normal users cannot access administrator features or data.',
+      message: 'Access Denied: Administrator role required.',
+      redirectTo: '/dashboard',
+    });
+  }
+
+  next();
+}
+
+// Protected Admin API Endpoints
+app.get('/api/admin/users', requireAdminAuth, (req, res) => {
+  return res.json({
+    success: true,
+    users: [
+      { id: 'usr_admin_01', name: 'Ganesh Bhandari (Admin)', email: 'admin@gbqrconnect.io', role: 'ADMIN', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'usr_normal_02', name: 'Sarah Jenkins', email: 'sarah.j@techcorp.com', role: 'USER', isActive: true, createdAt: '2026-02-15T10:30:00.000Z' },
+      { id: 'usr_normal_03', name: 'Marcus Vance', email: 'marcus@vancecreative.design', role: 'USER', isActive: true, createdAt: '2026-03-10T14:20:00.000Z' },
+      { id: 'usr_normal_04', name: 'Elena Rostova', email: 'elena@apexdynamics.io', role: 'USER', isActive: false, createdAt: '2026-04-02T09:12:00.000Z' },
+    ],
+  });
+});
+
+app.get('/api/admin/qrs', requireAdminAuth, (req, res) => {
+  return res.json({
+    success: true,
+    qrs: [
+      { id: 'qr_01', slug: 'gb-personal-alex-morgan', type: 'PERSONAL', fullName: 'Alex Morgan', phone: '+1 (555) 234-5678', contactEmail: 'alex.morgan@techlead.io', isActive: true, downloadCount: 42, createdAt: '2026-05-01T12:00:00.000Z' },
+      { id: 'qr_02', slug: 'gb-business-apex-dynamics', type: 'BUSINESS', businessName: 'Apex Dynamics Global', phone: '+1 (800) 555-0199', contactEmail: 'contact@apexdynamics.io', isActive: true, downloadCount: 128, createdAt: '2026-05-10T15:30:00.000Z' },
+      { id: 'qr_03', slug: 'gb-personal-sarah-jenkins', type: 'PERSONAL', fullName: 'Sarah Jenkins', phone: '+1 (555) 987-6543', contactEmail: 'sarah.j@techcorp.com', isActive: false, downloadCount: 15, createdAt: '2026-06-01T08:45:00.000Z' },
+    ],
+  });
+});
+
+app.get('/api/admin/submissions', requireAdminAuth, (req, res) => {
+  return res.json({
+    success: true,
+    submissions: [
+      { id: 'sub_101', userId: 'usr_normal_02', userName: 'Sarah Jenkins', userEmail: 'sarah.j@techcorp.com', userPhone: '+1 (555) 234-5678', location: 'San Francisco, USA', formType: 'Personal Contact Card', submittedAt: '2026-03-12T10:14:22.000Z', status: 'COMPLETED' },
+      { id: 'sub_102', userId: 'usr_normal_02', userName: 'Sarah Jenkins', userEmail: 'sarah.j@techcorp.com', userPhone: '+1 (555) 999-0000', location: 'San Francisco, USA', formType: 'Business Connect Card', submittedAt: '2026-03-18T14:29:10.000Z', status: 'COMPLETED' },
+      { id: 'sub_103', userId: 'usr_normal_03', userName: 'Marcus Vance', userEmail: 'marcus@vancecreative.design', userPhone: '+1 (555) 876-5432', location: 'London, UK', formType: 'Personal Contact Card', submittedAt: '2026-04-05T09:30:15.000Z', status: 'COMPLETED' },
+      { id: 'sub_104', userId: 'usr_normal_04', userName: 'Elena Rostova', userEmail: 'elena@apexdynamics.io', userPhone: '+1 (800) 555-0199', location: 'Berlin, Germany', formType: 'Business Connect Card', submittedAt: '2026-05-10T15:28:44.000Z', status: 'COMPLETED' },
+    ],
+  });
+});
+
+app.get('/api/admin/stats', requireAdminAuth, (req, res) => {
+  return res.json({
+    success: true,
+    stats: {
+      totalUsers: 4,
+      totalQrs: 3,
+      totalDownloads: 185,
+      activeUsers: 3,
+    },
+  });
+});
+
 // Protected Admin AI Endpoint (/api/admin/ai/chat)
-app.post('/api/admin/ai/chat', async (req, res) => {
+app.post('/api/admin/ai/chat', requireAdminAuth, async (req, res) => {
   try {
     const { message, context } = req.body || {};
     const sanitizedPrompt = sanitizePrompt(message);

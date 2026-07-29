@@ -48,16 +48,39 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  username?: string;
+  phone?: string;
+  country?: string;
+  city?: string;
+  location?: string;
   role: 'USER' | 'ADMIN';
   isActive: boolean;
   createdAt: string;
+  lastLoginAt?: string;
   mustChangePassword?: boolean;
+}
+
+export interface FormSubmissionRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userPhone?: string;
+  location?: string;
+  formType: string;
+  formData: Record<string, any>;
+  submittedAt: string;
+  status: 'COMPLETED' | 'PENDING' | 'REJECTED';
+  ipAddress?: string;
+  deviceInfo?: string;
 }
 
 export interface QrCodeRecord {
   id: string;
   slug: string;
-  type: QrType;
+  type: QrType | string;
+  userName?: string;
+  userEmail?: string;
   fullName?: string;
   businessName?: string;
   ownerName?: string;
@@ -67,10 +90,13 @@ export interface QrCodeRecord {
   address?: string;
   website?: string;
   description?: string;
+  qrContent?: string;
   isActive: boolean;
   downloadCount: number;
   userId?: string;
   createdAt: string;
+  deviceInfo?: string;
+  ipAddress?: string;
 }
 
 export interface QrScanRecord {

@@ -34,7 +34,7 @@ export default function App() {
       return <DashboardPage />;
     }
 
-    if (currentPath === '/admin') {
+    if (currentPath.startsWith('/admin')) {
       return <AdminPage />;
     }
 
